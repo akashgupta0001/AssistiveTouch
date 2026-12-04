@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Edge">
+<meta name="theme-color" content="#1c1c24">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Edge Shortcuts</title>
+<style>
+  :root {
+    --accent: #0a84ff;
+    --panel-w: 104px;
+    --bg1: #23263a; --bg2: #3b2f4f;
+    --glass: rgba(30, 30, 36, 0.72);
+    --text: #fff; --muted: rgba(235, 235, 245, 0.6);
+    --sheet: #1c1c1e; --row: #2c2c2e; --line: rgba(84, 84, 88, 0.55);
+    --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: var(--text);
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  input, select, textarea { font: inherit; color: var(--text); -webkit-user-select: text; user-select: text; }
+
+  /* ---------- home ---------- */
+  #home { position: fixed; inset: 0; background: linear-gradient(160deg, var(--bg1), var(--bg2));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: calc(var(--safe-t) + 24px) 28px calc(var(--safe-b) + 24px); text-align: center; }
+  #home h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.4px; }
+  #home p { color: var(--muted); margin: 0 0 22px; max-width: 320px; }
+  .pill { background: rgba(255,255,255,0.14); padding: 11px 18px; border-radius: 14px; font-weight: 600; margin: 5px; }
+  .pill.primary { background: var(--accent); }
+  #topbar { position: fixed; top: calc(var(--safe-t) + 8px); right: 12px; left: 12px; display: flex; justify-content: space-between; z-index: 5; }
+  .round { width: 40px; height: 40px; border-radius: 20px; background: rgba(255,255,255,0.14); font-size: 19px; display: grid; place-items: center; }
+
+  /* ---------- edge handle ---------- */
+  #handle { position: fixed; top: 50%; width: 28px; height: 150px; transform: translateY(-50%); z-index: 10; display: flex; justify-content: center; align-items: center; }
+  #handle::after { content: ""; width: 5px; height: 110px; border-radius: 3px; background: rgba(255,255,255,0.55); box-shadow: 0 0 0 1px rgba(0,0,0,0.15); }
+  .side-right #handle { right: 0; } .side-left #handle { left: 0; }
+
+  /* ---------- panel ---------- */
+  #scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity .22s; z-index: 20; }
+  #panel { position: fixed; top: calc(var(--safe-t) + 56px); bottom: calc(var(--safe-b) + 24px); width: var(--panel-w);
+    background: var(--glass); -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 26px; z-index: 21; display: flex; flex-direction: column;
+    transition: transform .28s cubic-bezier(.2,.9,.25,1.05); box-shadow: 0 10px 40px rgba(0,0,0,0.35); }
+  .side-right #panel { right: 8px; transform: translateX(calc(100% + 16px)); }
+  .side-left #panel { left: 8px; transform: translateX(calc(-100% - 16px)); }
+  body.open #panel { transform: translateX(0); }
+  body.open #scrim { opacity: 1; pointer-events: auto; }
+  #items { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 6px; display: grid; gap: 6px; align-content: start; }
+  .item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 2px; border-radius: 16px; }
+  .item:active { background: rgba(255,255,255,0.12); transform: scale(0.95); }
+  .ico { width: 50px; height: 50px; border-radius: 13px; display: grid; place-items: center; font-size: 26px; font-weight: 700; color: #fff; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.18); }
+  .lbl { font-size: 11px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,0.92); }
+  #pfoot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 6px 10px; border-top: 1px solid rgba(255,255,255,0.08); }
+  #pfoot button { width: 36px; height: 36px; border-radius: 18px; background: rgba(255,255,255,0.12); font-size: 16px; }
+  .empty { color: var(--muted); font-size: 12px; text-align: center; padding: 18px 6px; }
+
+  /* ---------- sheets ---------- */
+  .sheet-wrap { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 40; display: none; align-items: flex-end; }
+  .sheet-wrap.show { display: flex; }
+  .sheet { width: 100%; max-height: 92%; background: var(--sheet); border-radius: 16px 16px 0 0; display: flex; flex-direction: column;
+    padding-bottom: var(--safe-b); animation: up .26s cubic-bezier(.2,.9,.25,1); }
+  @media (min-width: 700px) { .sheet-wrap { align-items: center; justify-content: center; } .sheet { width: 540px; border-radius: 16px; max-height: 86%; } }
+  @keyframes up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .sh-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .sh-head b { font-size: 17px; }
+  .sh-head button { color: var(--accent); font-size: 17px; min-width: 60px; }
+  .sh-head button.r { text-align: right; font-weight: 600; }
+  .sh-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 24px; }
+  .group { background: var(--row); border-radius: 12px; margin: 6px 0 18px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; min-height: 46px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .grow { flex: 1; min-width: 0; }
+  .row .sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row input[type=text], .row input[type=tel], .row input[type=url], .row select, .row textarea { width: 100%; background: transparent; border: 0; outline: none; }
+  .row textarea { min-height: 80px; resize: vertical; font-size: 12px; }
+  .cap { color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .3px; margin: 0 4px; }
+  .note { color: var(--muted); font-size: 13px; margin: -10px 4px 16px; }
+  .mini { width: 34px; height: 34px; border-radius: 9px; font-size: 18px; display: grid; place-items: center; flex: none; }
+  .act { width: 34px; height: 34px; border-radius: 17px; background: rgba(255,255,255,0.08); font-size: 15px; flex: none; }
+  .act.del { color: #ff453a; }
+  .seg { display: flex; background: rgba(118,118,128,0.24); border-radius: 9px; padding: 2px; }
+  .seg button { flex: 1; padding: 6px 8px; border-radius: 7px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .seg button.on { background: #636366; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; }
+  .tabs button { padding: 7px 12px; border-radius: 16px; background: var(--row); font-size: 13.5px; white-space: nowrap; }
+  .tabs button.on { background: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .grid button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 2px; border-radius: 12px; }
+  .grid button.on { background: rgba(10,132,255,0.25); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 30px; height: 30px; border-radius: 15px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2); }
+  .sw.on { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 4px #fff; }
+  .toggle { width: 51px; height: 31px; border-radius: 16px; background: rgba(120,120,128,0.32); position: relative; flex: none; transition: background .2s; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 14px; background: #fff; transition: transform .2s; box-shadow: 0 2px 4px rgba(0,0,0,.25); }
+  .toggle.on { background: #30d158; } .toggle.on::after { transform: translateX(20px); }
+  .big { display: block; width: 100%; padding: 13px; border-radius: 12px; background: var(--accent); font-weight: 600; text-align: center; margin: 8px 0; }
+  .big.gray { background: var(--row); color: var(--accent); }
+  .big.red { background: var(--row); color: #ff453a; }
+  .steps { margin: 0; padding-left: 20px; color: rgba(235,235,245,0.85); font-size: 14px; }
+  .steps li { margin: 6px 0; }
+  code { background: rgba(255,255,255,0.1); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; -webkit-user-select: text; user-select: text; }
+  #toast { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 30px); transform: translateX(-50%) translateY(20px); background: rgba(60,60,67,0.95);
+    padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: .25s; z-index: 60; pointer-events: none; max-width: 86%; text-align: center; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+</style>
+</head>
+<body class="side-right">
+
+<div id="home">
+  <div id="topbar">
+    <button class="round" id="btnSettingsTop" aria-label="Settings">⚙︎</button>
+    <button class="round" id="btnManageTop" aria-label="Edit shortcuts">✎</button>
+  </div>
+  <h1>Edge Shortcuts</h1>
+  <p id="homeHint">Swipe in from the edge or tap the bar on the side to open your shortcuts.</p>
+  <div>
+    <button class="pill primary" id="btnOpen">Open panel</button>
+    <button class="pill" id="btnAddHome">+ Add shortcut</button>
+  </div>
+  <p id="installHint" style="margin-top:22px;font-size:13px;display:none">
+    Install: tap <b>Share</b> <span style="font-size:15px">⎋</span> in Safari, then <b>Add to Home Screen</b>.
+  </p>
+</div>
+
+<div id="handle" aria-label="Open shortcuts"></div>
+<div id="scrim"></div>
+<div id="panel" role="dialog" aria-label="Shortcuts">
+  <div id="items"></div>
+  <div id="pfoot">
+    <button id="btnManage" aria-label="Edit">✎</button>
+    <button id="btnAdd" aria-label="Add">＋</button>
+    <button id="btnSettings" aria-label="Settings">⚙︎</button>
+  </div>
+</div>
+
+<!-- Manage sheet -->
+<div class="sheet-wrap" id="sManage"><div class="sheet">
+  <div class="sh-head"><button data-close>Close</button><b>Edit shortcuts</b><button class="r" id="mAdd">Add</button></div>
+  <div class="sh-body">
+    <div class="note" style="margin:0 4px 10px">Use ▲ ▼ to reorder, ✎ to edit, ✕ to remove. Long-press an icon in the panel to edit it.</div>
+    <div class="group" id="mList"></div>
+  </div>
+</div></div>
+
+<!-- Edit / add sheet -->
+<div class="sheet-wrap" id="sEdit"><div class="sheet">
+  <div class="sh-head"><button data-close>Cancel</button><b id="eTitle">Add shortcut</b><button class="r" id="eSave">Save</button></div>
+  <div class="sh-body">
+    <div class="tabs" id="eTabs"></div>
+    <div id="eTypeArea"></div>
+
+    <div class="cap">Look</div>
+    <div class="group">
+      <div class="row"><div class="mini" id="ePrev">⭐️</div><div class="grow"><input type="text" id="eLabel" placeholder="Name" maxlength="24"></div></div>
+      <div class="row"><span style="width:52px;color:var(--muted)">Icon</span><div class="grow"><input type="text" id="eIcon" placeholder="Emoji or 1–2 letters" maxlength="4"></div></div>
+      <div class="row"><div class="swatches" id="eColors"></div></div>
+    </div>
+    <button class="big red" id="eDelete" style="display:none">Delete shortcut</button>
+  </div>
+</div></div>
+
+<!-- Settings sheet -->
+<div class="sheet-wrap" id="sSettings"><div class="sheet">
+  <div class="sh-head"><button data-close>Close</button><b>Settings</b><span style="min-width:60px"></span></div>
+  <div class="sh-body">
+    <div class="cap">Panel</div>
+    <div class="group">
+      <div class="row"><div class="grow">Side</div><div class="seg" id="setSide"><button data-v="left">Left</button><button data-v="right">Right</button></div></div>
+      <div class="row"><div class="grow">Columns</div><div class="seg" id="setCols"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+      <div class="row"><div class="grow">Labels</div><div class="seg" id="setLabels"><button data-v="1">Show</button><button data-v="0">Hide</button></div></div>
+      <div class="row"><div class="grow">Open panel when app starts</div><button class="toggle" id="setAutoOpen"></button></div>
+      <div class="row"><div class="grow">Show edge bar</div><button class="toggle" id="setHandle"></button></div>
+    </div>
+    <div class="cap">Colour</div>
+    <div class="group"><div class="row"><div class="swatches" id="setAccent"></div></div></div>
+
+    <div class="cap">Open from any app (Back Tap / AssistiveTouch)</div>
+    <div class="group"><div class="row" style="display:block">
+      <ol class="steps">
+        <li>Tap <b>Copy my link</b> below.</li>
+        <li>Open the <b>Shortcuts</b> app → <b>＋</b> → add action <b>Open URLs</b> → paste the link. Name it <b>Edge</b>.</li>
+        <li>Go to <b>Settings → Accessibility → Touch → Back Tap → Double Tap</b> and choose <b>Edge</b>.</li>
+        <li>Or: <b>Accessibility → Touch → AssistiveTouch → Customise Top Level Menu</b> → add <b>Edge</b>.</li>
+      </ol>
+      <div class="note" style="margin:8px 0 0">Now double-tapping the back of your iPhone opens this panel from any app. The link carries your shortcuts, so copy it again after you change them.</div>
+    </div></div>
+    <button class="big" id="btnCopyLink">Copy my link</button>
+
+    <div class="cap" style="margin-top:14px">Backup</div>
+    <div class="group">
+      <div class="row"><textarea id="backupText" placeholder="Paste a backup here and tap Restore"></textarea></div>
+    </div>
+    <button class="big gray" id="btnExport">Copy backup</button>
+    <button class="big gray" id="btnImport">Restore from pasted backup</button>
+    <button class="big red" id="btnReset">Reset to default shortcuts</button>
+    <div class="note" style="margin-top:10px">Everything is saved only on this iPhone. Shortcuts that open apps work only if that app is installed.</div>
+  </div>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const KEY = "edgeShortcuts.v1";
+  const COLORS = ["#0a84ff", "#30d158", "#ff9f0a", "#ff453a", "#ff375f", "#bf5af2", "#5e5ce6", "#64d2ff", "#ffd60a", "#8e8e93", "#1c1c1e", "#a2845e"];
+
+  // Apps that can be opened by URL from Safari (app must be installed).
+  const APPS = [
+    ["WhatsApp", "whatsapp://", "💬", "#25d366"], ["Phone", "tel:", "📞", "#30d158"],
+    ["Messages", "sms:", "✉️", "#30d158"], ["Mail", "message://", "📧", "#0a84ff"],
+    ["Photos", "photos-redirect://", "🌼", "#ff9f0a"],
+    ["YouTube", "youtube://", "▶️", "#ff0000"], ["Instagram", "instagram://", "📸", "#c13584"],
+    ["Facebook", "fb://", "f", "#1877f2"], ["Gmail", "googlegmail://", "M", "#ea4335"],
+    ["Google Maps", "comgooglemaps://", "📍", "#34a853"], ["Apple Maps", "maps://", "🗺️", "#30d158"],
+    ["Chrome", "googlechrome://", "🌐", "#4285f4"], ["Telegram", "tg://", "✈️", "#29a9eb"],
+    ["Google Pay", "gpay://", "₹", "#4285f4"], ["PhonePe", "phonepe://", "₹", "#5f259f"],
+    ["Paytm", "paytmmp://", "₹", "#00baf2"], ["Spotify", "spotify://", "🎧", "#1db954"],
+    ["Music", "music://", "🎵", "#fa2d48"], ["Calendar", "calshow://", "📅", "#ff3b30"],
+    ["Notes", "mobilenotes://", "📝", "#ffd60a"], ["FaceTime", "facetime://", "📹", "#30d158"],
+    ["Amazon", "com.amazon.mobile.shopping://", "🛒", "#ff9900"], ["Flipkart", "flipkart://", "🛍️", "#2874f0"],
+    ["Zomato", "zomato://", "🍽️", "#e23744"], ["Swiggy", "swiggy://", "🍔", "#fc8019"],
+    ["Netflix", "nflx://", "N", "#e50914"], ["X / Twitter", "twitter://", "X", "#000000"],
+    ["LinkedIn", "linkedin://", "in", "#0a66c2"], ["Snapchat", "snapchat://", "👻", "#fffc00"],
+    ["Shortcuts", "shortcuts://", "⚡️", "#5e5ce6"], ["App Store", "itms-apps://", "A", "#0a84ff"]
+  ];
+
+  // System actions are done with Apple's Shortcuts app (web apps can't control the phone directly).
+  const SYSTEM = [
+    ["Torch", "Torch", "🔦", "#ffd60a", "Set Flashlight → Toggle"],
+    ["Screenshot", "Screenshot", "🖼️", "#8e8e93", "Take Screenshot, then Save to Photo Album"],
+    ["Wi-Fi", "Wi-Fi", "📶", "#0a84ff", "Set Wi-Fi → Toggle"],
+    ["Bluetooth", "Bluetooth", "🅱️", "#0a84ff", "Set Bluetooth → Toggle"],
+    ["Mobile Data", "Mobile Data", "📡", "#30d158", "Set Mobile Data → Toggle"],
+    ["Low Power", "Low Power", "🔋", "#ffd60a", "Set Low Power Mode → Toggle"],
+    ["Do Not Disturb", "DND", "🌙", "#5e5ce6", "Set Focus → Do Not Disturb → Toggle"],
+    ["Dark Mode", "Dark Mode", "🌗", "#3a3a3c", "Set Appearance → Toggle"],
+    ["Rotation lock", "Rotation", "🔄", "#8e8e93", "Set Orientation Lock → Toggle"],
+    ["Silent mode", "Silent", "🔕", "#ff453a", "Set Silent Mode → Toggle"],
+    ["Volume up", "Volume Up", "🔊", "#0a84ff", "Change Volume by +10%"],
+    ["Brightness", "Brightness", "☀️", "#ff9f0a", "Set Brightness to 100%"],
+    ["Camera", "Camera", "📷", "#3a3a3c", "Open App → Camera"],
+    ["Calculator", "Calculator", "🧮", "#ff9f0a", "Open App → Calculator"],
+    ["Settings", "Settings", "⚙️", "#8e8e93", "Open App → Settings"],
+    ["Lock screen", "Lock", "🔒", "#1c1c1e", "Lock Screen (iOS 17+)"]
+  ];
+
+  const TYPES = [
+    ["app", "App"], ["system", "System action"], ["web", "Website"], ["call", "Call"],
+    ["wa", "WhatsApp chat"], ["sms", "Message"], ["mail", "Email"], ["shortcut", "iOS Shortcut"], ["url", "Custom link"]
+  ];
+
+  const defaults = () => ({
+    t: 0,
+    settings: { side: "right", cols: 1, labels: 1, autoOpen: true, handle: true, accent: "#0a84ff" },
+    items: [
+      { id: uid(), type: "app", label: "WhatsApp", url: "whatsapp://", icon: "💬", color: "#25d366" },
+      { id: uid(), type: "app", label: "Phone", url: "tel:", icon: "📞", color: "#30d158" },
+      { id: uid(), type: "app", label: "YouTube", url: "youtube://", icon: "▶️", color: "#ff0000" },
+      { id: uid(), type: "app", label: "Google Pay", url: "gpay://", icon: "₹", color: "#4285f4" },
+      { id: uid(), type: "web", label: "Google", url: "https://www.google.com", icon: "G", color: "#4285f4", data: { web: "www.google.com" } },
+      { id: uid(), type: "system", label: "Torch", url: "shortcuts://run-shortcut?name=Torch", icon: "🔦", color: "#ffd60a", data: { name: "Torch" } }
+    ]
+  });
+
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+
+  // ---------------- storage (+ config carried in the link) ----------------
+  function b64urlEncode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function b64urlDecode(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+    const bin = atob(s); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function valid(c) { return c && Array.isArray(c.items) && c.settings; }
+  function load() {
+    let local = null;
+    try { local = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    let fromLink = null;
+    const m = location.hash.match(/cfg=([A-Za-z0-9_-]+)/);
+    if (m) { try { fromLink = JSON.parse(b64urlDecode(m[1])); } catch (e) {} }
+    if (valid(fromLink) && (!valid(local) || (fromLink.t || 0) > (local.t || 0))) return fromLink;
+    if (valid(local)) return local;
+    return defaults();
+  }
+  let cfg = load();
+  cfg.settings = Object.assign(defaults().settings, cfg.settings);
+  function save() {
+    cfg.t = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { toast("Couldn't save (private browsing?)"); }
+  }
+  save();
+
+  // ---------------- helpers ----------------
+  let toastTimer;
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  function iconHTML(it, cls = "ico") {
+    const txt = (it.icon || it.label || "?").trim() || "?";
+    const isEmoji = /\p{Extended_Pictographic}/u.test(txt);
+    const size = isEmoji ? "" : (txt.length > 1 ? "font-size:19px" : "font-size:24px");
+    return `<div class="${cls}" style="background:${esc(it.color || "#3a3a3c")};${size}">${esc(isEmoji ? txt : txt.slice(0, 2))}</div>`;
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove(); return ok;
+  }
+  function buzz() { if (navigator.vibrate) navigator.vibrate(8); }
+
+  // ---------------- panel ----------------
+  function applySettings() {
+    const s = cfg.settings;
+    document.body.classList.toggle("side-left", s.side === "left");
+    document.body.classList.toggle("side-right", s.side !== "left");
+    document.documentElement.style.setProperty("--accent", s.accent);
+    const cols = Math.max(1, Math.min(3, +s.cols || 1));
+    document.documentElement.style.setProperty("--panel-w", (cols === 1 ? 96 : cols === 2 ? 168 : 236) + "px");
+    $("#items").style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    $("#handle").style.display = s.handle ? "flex" : "none";
+  }
+  function renderPanel() {
+    const box = $("#items");
+    if (!cfg.items.length) { box.innerHTML = `<div class="empty">No shortcuts yet.<br>Tap ＋ below.</div>`; return; }
+    box.innerHTML = cfg.items.map(it => `
+      <button class="item" data-id="${esc(it.id)}">${iconHTML(it)}${cfg.settings.labels ? `<span class="lbl">${esc(it.label)}</span>` : ""}</button>`).join("");
+  }
+  function openPanel() { document.body.classList.add("open"); buzz(); }
+  function closePanel() { document.body.classList.remove("open"); }
+
+  function launch(it) {
+    const url = it.url || "";
+    if (!url) return;
+    closePanel();
+    if (/^https?:/i.test(url)) {
+      const w = window.open(url, "_blank");
+      if (!w) location.href = url;
+    } else {
+      location.href = url;
+      // If nothing happened (app not installed), tell the user.
+      const started = Date.now();
+      setTimeout(() => {
+        if (!document.hidden && Date.now() - started < 2500) toast(`Couldn't open ${it.label}. Is the app installed?`);
+      }, 1600);
+    }
+  }
+
+  // press / long-press on items
+  let pressTimer = null, pressed = null, longFired = false, startXY = null;
+  $("#items").addEventListener("pointerdown", e => {
+    const b = e.target.closest(".item"); if (!b) return;
+    pressed = b; longFired = false; startXY = [e.clientX, e.clientY];
+    pressTimer = setTimeout(() => { longFired = true; buzz(); openEdit(b.dataset.id); }, 550);
+  });
+  $("#items").addEventListener("pointermove", e => {
+    if (pressTimer && startXY && Math.hypot(e.clientX - startXY[0], e.clientY - startXY[1]) > 10) { clearTimeout(pressTimer); pressTimer = null; }
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(ev => $("#items").addEventListener(ev, () => { clearTimeout(pressTimer); pressTimer = null; }));
+  $("#items").addEventListener("click", e => {
+    const b = e.target.closest(".item"); if (!b || longFired) return;
+    const it = cfg.items.find(x => x.id === b.dataset.id); if (it) launch(it);
+  });
+  $("#items").addEventListener("contextmenu", e => e.preventDefault());
+
+  // edge swipe to open, swipe back to close
+  let sw = null;
+  document.addEventListener("touchstart", e => {
+    if (document.querySelector(".sheet-wrap.show")) return;
+    const t = e.touches[0], w = innerWidth, right = cfg.settings.side !== "left";
+    const nearEdge = right ? t.clientX > w - 30 : t.clientX < 30;
+    sw = { x: t.clientX, y: t.clientY, edge: nearEdge, open: document.body.classList.contains("open") };
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!sw) return;
+    const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    const right = cfg.settings.side !== "left";
+    const inward = right ? -dx : dx;
+    if (!sw.open && sw.edge && inward > 35 && Math.abs(dy) < 80) openPanel();
+    else if (sw.open && -inward > 50 && Math.abs(dy) < 80) closePanel();
+    sw = null;
+  }, { passive: true });
+
+  $("#handle").addEventListener("click", openPanel);
+  $("#btnOpen").addEventListener("click", openPanel);
+  $("#scrim").addEventListener("click", closePanel);
+
+  // ---------------- sheets ----------------
+  function show(id) { $(id).classList.add("show"); }
+  function hide(id) { $(id).classList.remove("show"); }
+  document.querySelectorAll(".sheet-wrap").forEach(w => {
+    w.addEventListener("click", e => { if (e.target === w || e.target.closest("[data-close]")) w.classList.remove("show"); });
+  });
+
+  // Manage
+  function renderManage() {
+    const l = $("#mList");
+    if (!cfg.items.length) { l.innerHTML = `<div class="row"><div class="grow sub">No shortcuts yet.</div></div>`; return; }
+    l.innerHTML = cfg.items.map((it, i) => `
+      <div class="row" data-i="${i}">
+        ${iconHTML(it, "mini")}
+        <div class="grow"><div>${esc(it.label)}</div><div class="sub">${esc(typeName(it.type))}</div></div>
+        <button class="act" data-a="up" aria-label="Move up">▲</button>
+        <button class="act" data-a="down" aria-label="Move down">▼</button>
+        <button class="act" data-a="edit" aria-label="Edit">✎</button>
+        <button class="act del" data-a="del" aria-label="Delete">✕</button>
+      </div>`).join("");
+  }
+  function typeName(t) { const x = TYPES.find(y => y[0] === t); return x ? x[1] : "Link"; }
+  $("#mList").addEventListener("click", e => {
+    const b = e.target.closest("[data-a]"); if (!b) return;
+    const i = +b.closest("[data-i]").dataset.i, a = b.dataset.a, arr = cfg.items;
+    if (a === "up" && i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+    else if (a === "down" && i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+    else if (a === "del") { if (!confirm(`Remove "${arr[i].label}"?`)) return; arr.splice(i, 1); }
+    else if (a === "edit") { openEdit(arr[i].id); return; }
+    save(); renderManage(); renderPanel();
+  });
+  function openManage() { closePanel(); renderManage(); show("#sManage"); }
+  $("#btnManage").addEventListener("click", openManage);
+  $("#btnManageTop").addEventListener("click", openManage);
+  $("#mAdd").addEventListener("click", () => openEdit(null));
+
+  // Edit / Add
+  let draft = null, editingId = null;
+  function openEdit(id) {
+    closePanel();
+    editingId = id;
+    const it = id ? cfg.items.find(x => x.id === id) : null;
+    draft = it ? JSON.parse(JSON.stringify(it)) : { id: uid(), type: "app", label: "", url: "", icon: "", color: COLORS[0], data: {} };
+    draft.data = draft.data || {};
+    $("#eTitle").textContent = it ? "Edit shortcut" : "Add shortcut";
+    $("#eDelete").style.display = it ? "block" : "none";
+    renderEdit();
+    show("#sEdit");
+  }
+  function renderEdit() {
+    $("#eTabs").innerHTML = TYPES.map(([k, n]) => `<button data-t="${k}" class="${draft.type === k ? "on" : ""}">${n}</button>`).join("");
+    const area = $("#eTypeArea"), d = draft.data;
+    let h = "";
+    if (draft.type === "app") {
+      h = `<div class="cap">Choose an app</div><div class="grid" id="eApps">${APPS.map(([n, u, ic, c], i) =>
+        `<button data-i="${i}" class="${draft.url === u ? "on" : ""}">${iconHTML({ icon: ic, color: c, label: n }, "mini")}<span class="lbl">${esc(n)}</span></button>`).join("")}</div>
+        <div class="note">Opens the app if it is installed on this iPhone.</div>`;
+    } else if (draft.type === "system") {
+      h = `<div class="cap">Choose an action</div><div class="grid" id="eSys">${SYSTEM.map(([n, s, ic, c], i) =>
+        `<button data-i="${i}" class="${d.name === s ? "on" : ""}">${iconHTML({ icon: ic, color: c, label: n }, "mini")}<span class="lbl">${esc(n)}</span></button>`).join("")}</div>
+        <div id="eSysHelp"></div>`;
+    } else if (draft.type === "web") {
+      h = field("Website address", "web", "url", "example.com");
+    } else if (draft.type === "call") {
+      h = field("Phone number", "num", "tel", "+91 98765 43210");
+    } else if (draft.type === "wa") {
+      h = field("WhatsApp number (with country code)", "num", "tel", "+91 98765 43210") + field("Message (optional)", "msg", "text", "Hello");
+    } else if (draft.type === "sms") {
+      h = field("Phone number", "num", "tel", "+91 98765 43210") + field("Message (optional)", "msg", "text", "");
+    } else if (draft.type === "mail") {
+      h = field("Email address", "mail", "text", "name@example.com") + field("Subject (optional)", "subj", "text", "");
+    } else if (draft.type === "shortcut") {
+      h = field("Shortcut name (exactly as in the Shortcuts app)", "name", "text", "My Shortcut") +
+        `<div class="note">Runs any shortcut you made in Apple's Shortcuts app.</div>`;
+    } else {
+      h = field("Link (any URL or app scheme)", "raw", "text", "whatsapp://") +
+        `<div class="note">Advanced: any link, e.g. <code>tel:</code>, <code>https://</code>, <code>app://</code>.</div>`;
+    }
+    area.innerHTML = h;
+    area.querySelectorAll("input[data-k]").forEach(inp => inp.addEventListener("input", () => { d[inp.dataset.k] = inp.value; buildUrl(); }));
+    if (draft.type === "system") sysHelp();
+    $("#eLabel").value = draft.label || "";
+    $("#eIcon").value = draft.icon || "";
+    $("#eColors").innerHTML = COLORS.map(c => `<button class="sw ${draft.color === c ? "on" : ""}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join("");
+    updatePreview();
+  }
+  function field(label, key, type, ph) {
+    return `<div class="cap">${esc(label)}</div><div class="group"><div class="row"><input type="${type}" data-k="${key}" placeholder="${esc(ph)}" value="${esc(draft.data[key] || "")}" autocomplete="off" autocapitalize="off"></div></div>`;
+  }
+  function sysHelp() {
+    const s = SYSTEM.find(x => x[1] === draft.data.name);
+    $("#eSysHelp").innerHTML = s ? `<div class="note" style="margin-top:0">
+      <b>One-time setup:</b> open the <b>Shortcuts</b> app → <b>＋</b> → add <b>${esc(s[4])}</b> → name it <code>${esc(s[1])}</code>.
+      Web apps can't control the iPhone directly, so the Shortcuts app does the action.</div>`
+      : `<div class="note" style="margin-top:0">Pick an action above.</div>`;
+  }
+  function digits(n) { return String(n || "").replace(/[^\d+]/g, ""); }
+  function buildUrl() {
+    const d = draft.data, enc = encodeURIComponent;
+    switch (draft.type) {
+      case "web": { let w = (d.web || "").trim(); if (w && !/^https?:\/\//i.test(w)) w = "https://" + w; draft.url = w; break; }
+      case "call": draft.url = d.num ? "tel:" + digits(d.num) : ""; break;
+      case "wa": draft.url = d.num ? "https://wa.me/" + digits(d.num).replace("+", "") + (d.msg ? "?text=" + enc(d.msg) : "") : ""; break;
+      case "sms": draft.url = "sms:" + digits(d.num) + (d.msg ? "&body=" + enc(d.msg) : ""); break;
+      case "mail": draft.url = d.mail ? "mailto:" + d.mail.trim() + (d.subj ? "?subject=" + enc(d.subj) : "") : ""; break;
+      case "shortcut": case "system": draft.url = d.name ? "shortcuts://run-shortcut?name=" + enc(d.name) : ""; break;
+      case "url": draft.url = (d.raw || "").trim(); break;
+    }
+  }
+  function updatePreview() {
+    $("#ePrev").outerHTML = iconHTML(draft, "mini").replace('class="mini"', 'class="mini" id="ePrev"');
+  }
+  $("#eTabs").addEventListener("click", e => {
+    const b = e.target.closest("[data-t]"); if (!b) return;
+    draft.type = b.dataset.t; draft.data = {}; draft.url = ""; renderEdit();
+  });
+  $("#eTypeArea").addEventListener("click", e => {
+    const a = e.target.closest("#eApps [data-i]"), s = e.target.closest("#eSys [data-i]");
+    if (a) {
+      const [n, u, ic, c] = APPS[+a.dataset.i];
+      Object.assign(draft, { url: u, label: n, icon: ic, color: c });
+      renderEdit();
+    } else if (s) {
+      const [n, name, ic, c] = SYSTEM[+s.dataset.i];
+      draft.data = { name }; Object.assign(draft, { label: n, icon: ic, color: c }); buildUrl(); renderEdit();
+    }
+  });
+  $("#eLabel").addEventListener("input", e => { draft.label = e.target.value; updatePreview(); });
+  $("#eIcon").addEventListener("input", e => { draft.icon = e.target.value; updatePreview(); });
+  $("#eColors").addEventListener("click", e => {
+    const b = e.target.closest("[data-c]"); if (!b) return;
+    draft.color = b.dataset.c;
+    $("#eColors").querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b)); updatePreview();
+  });
+  $("#eSave").addEventListener("click", () => {
+    buildUrl();
+    if (!draft.url) { toast("Please fill in the details first"); return; }
+    if (!draft.label.trim()) draft.label = typeName(draft.type);
+    const i = cfg.items.findIndex(x => x.id === editingId);
+    if (i >= 0) cfg.items[i] = draft; else cfg.items.push(draft);
+    save(); renderPanel(); renderManage(); hide("#sEdit"); toast("Saved");
+  });
+  $("#eDelete").addEventListener("click", () => {
+    if (!confirm("Delete this shortcut?")) return;
+    cfg.items = cfg.items.filter(x => x.id !== editingId);
+    save(); renderPanel(); renderManage(); hide("#sEdit");
+  });
+  $("#btnAdd").addEventListener("click", () => openEdit(null));
+  $("#btnAddHome").addEventListener("click", () => openEdit(null));
+
+  // Settings
+  function renderSettings() {
+    const s = cfg.settings;
+    const seg = (id, v) => $(id).querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === String(v)));
+    seg("#setSide", s.side); seg("#setCols", s.cols); seg("#setLabels", s.labels);
+    $("#setAutoOpen").classList.toggle("on", !!s.autoOpen);
+    $("#setHandle").classList.toggle("on", !!s.handle);
+    $("#setAccent").innerHTML = COLORS.slice(0, 9).map(c => `<button class="sw ${s.accent === c ? "on" : ""}" data-c="${c}" style="background:${c}"></button>`).join("");
+  }
+  function setS(k, v) { cfg.settings[k] = v; save(); applySettings(); renderPanel(); renderSettings(); }
+  [["#setSide", "side", v => v], ["#setCols", "cols", v => +v], ["#setLabels", "labels", v => +v]].forEach(([id, k, f]) =>
+    $(id).addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (b) setS(k, f(b.dataset.v)); }));
+  $("#setAutoOpen").addEventListener("click", () => setS("autoOpen", !cfg.settings.autoOpen));
+  $("#setHandle").addEventListener("click", () => setS("handle", !cfg.settings.handle));
+  $("#setAccent").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) setS("accent", b.dataset.c); });
+  function openSettings() { closePanel(); renderSettings(); show("#sSettings"); }
+  $("#btnSettings").addEventListener("click", openSettings);
+  $("#btnSettingsTop").addEventListener("click", openSettings);
+
+  function myLink() {
+    const base = location.href.split("#")[0];
+    return base + "#cfg=" + b64urlEncode(JSON.stringify(cfg));
+  }
+  $("#btnCopyLink").addEventListener("click", async () => {
+    toast(await copy(myLink()) ? "Link copied — paste it into the Shortcuts app" : "Couldn't copy. Try again.");
+  });
+  $("#btnExport").addEventListener("click", async () => {
+    const txt = JSON.stringify(cfg);
+    $("#backupText").value = txt;
+    toast(await copy(txt) ? "Backup copied" : "Backup shown in the box — copy it manually");
+  });
+  $("#btnImport").addEventListener("click", () => {
+    try {
+      const c = JSON.parse($("#backupText").value.trim());
+      if (!valid(c)) throw 0;
+      cfg = c; cfg.settings = Object.assign(defaults().settings, cfg.settings);
+      save(); applySettings(); renderPanel(); renderSettings(); toast("Restored");
+    } catch (e) { toast("That doesn't look like a backup"); }
+  });
+  $("#btnReset").addEventListener("click", () => {
+    if (!confirm("Replace all your shortcuts with the defaults?")) return;
+    cfg = defaults(); save(); applySettings(); renderPanel(); renderSettings(); toast("Reset done");
+  });
+
+  // ---------------- start ----------------
+  const standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (isIOS && !standalone) $("#installHint").style.display = "block";
+
+  applySettings();
+  renderPanel();
+  if (cfg.settings.autoOpen) setTimeout(openPanel, 150);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && cfg.settings.autoOpen && !document.querySelector(".sheet-wrap.show")) openPanel();
+  });
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
