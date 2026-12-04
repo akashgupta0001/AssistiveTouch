@@ -1,22 +1,7 @@
-// Offline support: serve the app from cache, refresh it in the background.
-const CACHE = "edge-v2";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
+// The app was removed: clear its saved copy and unregister.
+self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
-  self.clients.claim();
-});
-self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
-  e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(hit => {
-      const net = fetch(e.request).then(r => {
-        if (r && r.ok && new URL(e.request.url).origin === location.origin) {
-          const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy));
-        }
-        return r;
-      }).catch(() => hit);
-      return hit || net;
-    })
-  );
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k))))
+    .then(() => self.registration.unregister())
+    .then(() => self.clients.matchAll()).then(cs => cs.forEach(c => c.navigate(c.url))));
 });
