@@ -57,7 +57,13 @@
   #items { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 6px; display: grid; gap: 6px; align-content: start; }
   .item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 2px; border-radius: 16px; }
   .item:active { background: rgba(255,255,255,0.12); transform: scale(0.95); }
-  .ico { width: 50px; height: 50px; border-radius: 13px; display: grid; place-items: center; font-size: 26px; font-weight: 700; color: #fff; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.18); }
+  .ico { width: 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; font-weight: 700; color: #fff;
+    background-image: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 60%) !important;
+    box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.18), 0 2px 6px rgba(0,0,0,0.25); }
+  .iconpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; }
+  .iconpick button { height: 40px; border-radius: 10px; background: rgba(255,255,255,0.06); display: grid; place-items: center; }
+  .iconpick button.on { background: var(--accent); }
+  .ico svg, .mini svg { display: block; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.18)); }
   .lbl { font-size: 11px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,0.92); }
   #pfoot { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 6px 10px; border-top: 1px solid rgba(255,255,255,0.08); }
   #pfoot button { width: 36px; height: 36px; border-radius: 18px; background: rgba(255,255,255,0.12); font-size: 16px; }
@@ -161,7 +167,8 @@
     <div class="cap">Look</div>
     <div class="group">
       <div class="row"><div class="mini" id="ePrev">⭐️</div><div class="grow"><input type="text" id="eLabel" placeholder="Name" maxlength="24"></div></div>
-      <div class="row"><span style="width:52px;color:var(--muted)">Icon</span><div class="grow"><input type="text" id="eIcon" placeholder="Emoji or 1–2 letters" maxlength="4"></div></div>
+      <div class="row" style="display:block"><div class="iconpick" id="eGlyphs"></div></div>
+      <div class="row"><span style="width:62px;color:var(--muted)">Or text</span><div class="grow"><input type="text" id="eIcon" placeholder="Emoji or 1–2 letters" maxlength="4"></div></div>
       <div class="row"><div class="swatches" id="eColors"></div></div>
     </div>
     <button class="big red" id="eDelete" style="display:none">Delete shortcut</button>
@@ -215,44 +222,89 @@
   const KEY = "edgeShortcuts.v1";
   const COLORS = ["#0a84ff", "#30d158", "#ff9f0a", "#ff453a", "#ff375f", "#bf5af2", "#5e5ce6", "#64d2ff", "#ffd60a", "#8e8e93", "#1c1c1e", "#a2845e"];
 
+  // Clean line/solid icons (24x24 paths), drawn white on a coloured square.
+  const GLYPHS = {
+    chat: "M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z",
+    phone: "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z",
+    mail: "M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z",
+    photo: "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
+    play: "M8 5v14l11-7z",
+    camera: "M12 9a3.2 3.2 0 1 1 0 6.4A3.2 3.2 0 0 1 12 9zM9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z",
+    people: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z",
+    pin: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z",
+    map: "M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z",
+    globe: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z",
+    send: "M2.01 21L23 12 2.01 3 2 10l15 2-15 2z",
+    rupee: "M13.66 7C13.1 5.82 11.9 5 10.5 5H6V3h12v2h-3.26c.48.58.84 1.26 1.05 2H18v2h-2.02c-.25 2.8-2.61 5-5.48 5h-.73l6.73 7h-2.77L7 14v-2h3.5c1.76 0 3.22-1.3 3.46-3H6V7h7.66z",
+    music: "M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z",
+    calendar: "M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM7 12h5v5H7z",
+    note: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+    video: "M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z",
+    cart: "M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z",
+    food: "M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z",
+    movie: "M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z",
+    bolt: "M7 2v11h3v9l7-12h-4l4-8z",
+    apps: "M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z",
+    flash: "M6 2v6l2 3v11h8V11l2-3V2H6zm6 13.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM16 6H8V4h8v2z",
+    screenshot: "M17 1.01L7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14zM9 7h3v1.5H10.5V10H9V7zm6 10h-3v-1.5h1.5V14H15v3z",
+    wifi: "M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z",
+    bluetooth: "M17.71 7.71L12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29zM13 5.83l1.88 1.88L13 9.59V5.83zm1.88 10.46L13 18.17v-3.76l1.88 1.88z",
+    signal: "M2 22h20V2L2 22z",
+    battery: "M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z",
+    moon: "M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z",
+    contrast: "M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10zm1-17.93c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93V4.07z",
+    rotate: "M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zm-6.25-.77a1.49 1.49 0 0 0-2.12 0L1.75 8.11a1.49 1.49 0 0 0 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12L10.23 1.75zm4.6 19.44L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.36zM7.52 21.48C4.25 19.94 1.91 16.76 1.55 13H.05C.56 19.16 5.71 24 12 24l.66-.03-3.81-3.81-1.33 1.32z",
+    silent: "M20 18.69L7.84 6.14 5.27 3.49 4 4.76l2.8 2.8v.01c-.52.99-.8 2.16-.8 3.42v5l-2 2v1h13.73l2 2L21 19.72l-1-1.03zM12 22c1.11 0 2-.89 2-2h-4c0 1.11.89 2 2 2zm6-7.32V11c0-3.08-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68c-.15.03-.29.08-.42.12-.1.03-.2.07-.3.11h-.01c-.01 0-.01 0-.02.01-.23.09-.46.2-.68.31 0 0-.01 0-.01.01L18 14.68z",
+    volume: "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z",
+    sun: "M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z",
+    calc: "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5.97 4.06L14.09 6l1.41 1.41L16.91 6l1.06 1.06-1.41 1.41 1.41 1.41-1.06 1.06-1.41-1.4-1.41 1.41-1.06-1.06 1.41-1.41-1.41-1.42zm-6.78.66h5v1.5h-5v-1.5zM11.5 16h-2v2H8v-2H6v-1.5h2v-2h1.5v2h2V16zm6.5 1.25h-5v-1.5h5v1.5zm0-2.5h-5v-1.5h5v1.5z",
+    gear: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
+    lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
+    link: "M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z",
+    home: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z",
+    star: "M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
+    heart: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
+    work: "M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z"
+  };
+
   // Apps that can be opened by URL from Safari (app must be installed).
   const APPS = [
-    ["WhatsApp", "whatsapp://", "💬", "#25d366"], ["Phone", "tel:", "📞", "#30d158"],
-    ["Messages", "sms:", "✉️", "#30d158"], ["Mail", "message://", "📧", "#0a84ff"],
-    ["Photos", "photos-redirect://", "🌼", "#ff9f0a"],
-    ["YouTube", "youtube://", "▶️", "#ff0000"], ["Instagram", "instagram://", "📸", "#c13584"],
-    ["Facebook", "fb://", "f", "#1877f2"], ["Gmail", "googlegmail://", "M", "#ea4335"],
-    ["Google Maps", "comgooglemaps://", "📍", "#34a853"], ["Apple Maps", "maps://", "🗺️", "#30d158"],
-    ["Chrome", "googlechrome://", "🌐", "#4285f4"], ["Telegram", "tg://", "✈️", "#29a9eb"],
-    ["Google Pay", "gpay://", "₹", "#4285f4"], ["PhonePe", "phonepe://", "₹", "#5f259f"],
-    ["Paytm", "paytmmp://", "₹", "#00baf2"], ["Spotify", "spotify://", "🎧", "#1db954"],
-    ["Music", "music://", "🎵", "#fa2d48"], ["Calendar", "calshow://", "📅", "#ff3b30"],
-    ["Notes", "mobilenotes://", "📝", "#ffd60a"], ["FaceTime", "facetime://", "📹", "#30d158"],
-    ["Amazon", "com.amazon.mobile.shopping://", "🛒", "#ff9900"], ["Flipkart", "flipkart://", "🛍️", "#2874f0"],
-    ["Zomato", "zomato://", "🍽️", "#e23744"], ["Swiggy", "swiggy://", "🍔", "#fc8019"],
-    ["Netflix", "nflx://", "N", "#e50914"], ["X / Twitter", "twitter://", "X", "#000000"],
-    ["LinkedIn", "linkedin://", "in", "#0a66c2"], ["Snapchat", "snapchat://", "👻", "#fffc00"],
-    ["Shortcuts", "shortcuts://", "⚡️", "#5e5ce6"], ["App Store", "itms-apps://", "A", "#0a84ff"]
+    ["WhatsApp", "whatsapp://", "chat", "#25d366"], ["Phone", "tel:", "phone", "#30d158"],
+    ["Messages", "sms:", "chat", "#30d158"], ["Mail", "message://", "mail", "#0a84ff"],
+    ["Photos", "photos-redirect://", "photo", "#ff9f0a"], ["YouTube", "youtube://", "play", "#ff0000"],
+    ["Instagram", "instagram://", "camera", "#c13584"], ["Facebook", "fb://", "people", "#1877f2"],
+    ["Gmail", "googlegmail://", "mail", "#ea4335"], ["Google Maps", "comgooglemaps://", "pin", "#34a853"],
+    ["Apple Maps", "maps://", "map", "#30b0c7"], ["Chrome", "googlechrome://", "globe", "#4285f4"],
+    ["Telegram", "tg://", "send", "#29a9eb"], ["Google Pay", "gpay://", "rupee", "#4285f4"],
+    ["PhonePe", "phonepe://", "rupee", "#5f259f"], ["Paytm", "paytmmp://", "rupee", "#00baf2"],
+    ["Spotify", "spotify://", "music", "#1db954"], ["Music", "music://", "music", "#fa2d48"],
+    ["Calendar", "calshow://", "calendar", "#ff3b30"], ["Notes", "mobilenotes://", "note", "#f5b400"],
+    ["FaceTime", "facetime://", "video", "#30d158"], ["Amazon", "com.amazon.mobile.shopping://", "cart", "#ff9900"],
+    ["Flipkart", "flipkart://", "cart", "#2874f0"], ["Zomato", "zomato://", "food", "#e23744"],
+    ["Swiggy", "swiggy://", "food", "#fc8019"], ["Netflix", "nflx://", "movie", "#e50914"],
+    ["X / Twitter", "twitter://", "send", "#000000"], ["LinkedIn", "linkedin://", "work", "#0a66c2"],
+    ["Snapchat", "snapchat://", "camera", "#e6c700"], ["Shortcuts", "shortcuts://", "bolt", "#5e5ce6"],
+    ["App Store", "itms-apps://", "apps", "#0a84ff"]
   ];
 
   // System actions are done with Apple's Shortcuts app (web apps can't control the phone directly).
   const SYSTEM = [
-    ["Torch", "Torch", "🔦", "#ffd60a", "Set Flashlight → Toggle"],
-    ["Screenshot", "Screenshot", "🖼️", "#8e8e93", "Take Screenshot, then Save to Photo Album"],
-    ["Wi-Fi", "Wi-Fi", "📶", "#0a84ff", "Set Wi-Fi → Toggle"],
-    ["Bluetooth", "Bluetooth", "🅱️", "#0a84ff", "Set Bluetooth → Toggle"],
-    ["Mobile Data", "Mobile Data", "📡", "#30d158", "Set Mobile Data → Toggle"],
-    ["Low Power", "Low Power", "🔋", "#ffd60a", "Set Low Power Mode → Toggle"],
-    ["Do Not Disturb", "DND", "🌙", "#5e5ce6", "Set Focus → Do Not Disturb → Toggle"],
-    ["Dark Mode", "Dark Mode", "🌗", "#3a3a3c", "Set Appearance → Toggle"],
-    ["Rotation lock", "Rotation", "🔄", "#8e8e93", "Set Orientation Lock → Toggle"],
-    ["Silent mode", "Silent", "🔕", "#ff453a", "Set Silent Mode → Toggle"],
-    ["Volume up", "Volume Up", "🔊", "#0a84ff", "Change Volume by +10%"],
-    ["Brightness", "Brightness", "☀️", "#ff9f0a", "Set Brightness to 100%"],
-    ["Camera", "Camera", "📷", "#3a3a3c", "Open App → Camera"],
-    ["Calculator", "Calculator", "🧮", "#ff9f0a", "Open App → Calculator"],
-    ["Settings", "Settings", "⚙️", "#8e8e93", "Open App → Settings"],
-    ["Lock screen", "Lock", "🔒", "#1c1c1e", "Lock Screen (iOS 17+)"]
+    ["Torch", "Torch", "flash", "#f5b400", "Set Flashlight → Toggle"],
+    ["Screenshot", "Screenshot", "screenshot", "#8e8e93", "Take Screenshot, then Save to Photo Album"],
+    ["Wi-Fi", "Wi-Fi", "wifi", "#0a84ff", "Set Wi-Fi → Toggle"],
+    ["Bluetooth", "Bluetooth", "bluetooth", "#0a84ff", "Set Bluetooth → Toggle"],
+    ["Mobile Data", "Mobile Data", "signal", "#30d158", "Set Mobile Data → Toggle"],
+    ["Low Power", "Low Power", "battery", "#f5b400", "Set Low Power Mode → Toggle"],
+    ["Do Not Disturb", "DND", "moon", "#5e5ce6", "Set Focus → Do Not Disturb → Toggle"],
+    ["Dark Mode", "Dark Mode", "contrast", "#48484a", "Set Appearance → Toggle"],
+    ["Rotation lock", "Rotation", "rotate", "#8e8e93", "Set Orientation Lock → Toggle"],
+    ["Silent mode", "Silent", "silent", "#ff453a", "Set Silent Mode → Toggle"],
+    ["Volume up", "Volume Up", "volume", "#0a84ff", "Change Volume by +10%"],
+    ["Brightness", "Brightness", "sun", "#ff9f0a", "Set Brightness to 100%"],
+    ["Camera", "Camera", "camera", "#48484a", "Open App → Camera"],
+    ["Calculator", "Calculator", "calc", "#ff9f0a", "Open App → Calculator"],
+    ["Settings", "Settings", "gear", "#8e8e93", "Open App → Settings"],
+    ["Lock screen", "Lock", "lock", "#48484a", "Lock Screen (iOS 17+)"]
   ];
 
   const TYPES = [
@@ -264,14 +316,13 @@
     t: 0,
     settings: { side: "right", cols: 1, labels: 1, autoOpen: true, handle: true, accent: "#0a84ff" },
     items: [
-      { id: uid(), type: "app", label: "WhatsApp", url: "whatsapp://", icon: "💬", color: "#25d366" },
-      { id: uid(), type: "app", label: "Phone", url: "tel:", icon: "📞", color: "#30d158" },
-      { id: uid(), type: "app", label: "YouTube", url: "youtube://", icon: "▶️", color: "#ff0000" },
-      { id: uid(), type: "app", label: "Google Pay", url: "gpay://", icon: "₹", color: "#4285f4" },
-      { id: uid(), type: "web", label: "Google", url: "https://www.google.com", icon: "G", color: "#4285f4", data: { web: "www.google.com" } },
-      { id: uid(), type: "system", label: "Torch", url: "shortcuts://run-shortcut?name=Torch", icon: "🔦", color: "#ffd60a", data: { name: "Torch" } }
-    ]
-  });
+      { id: uid(), type: "app", label: "WhatsApp", url: "whatsapp://", glyph: "chat", icon: "", color: "#25d366" },
+      { id: uid(), type: "app", label: "Phone", url: "tel:", glyph: "phone", icon: "", color: "#30d158" },
+      { id: uid(), type: "app", label: "YouTube", url: "youtube://", glyph: "play", icon: "", color: "#ff0000" },
+      { id: uid(), type: "app", label: "Google Pay", url: "gpay://", glyph: "rupee", icon: "", color: "#4285f4" },
+      { id: uid(), type: "web", label: "Google", url: "https://www.google.com", glyph: "globe", icon: "", color: "#4285f4", data: { web: "www.google.com" } },
+      { id: uid(), type: "system", label: "Torch", url: "shortcuts://run-shortcut?name=Torch", glyph: "flash", icon: "", color: "#f5b400", data: { name: "Torch" } }
+    ]  });
 
   function uid() { return Math.random().toString(36).slice(2, 10); }
 
@@ -300,6 +351,16 @@
   }
   let cfg = load();
   cfg.settings = Object.assign(defaults().settings, cfg.settings);
+  const TYPE_GLYPH = { web: "globe", call: "phone", wa: "chat", sms: "chat", mail: "mail", shortcut: "bolt", url: "link" };
+  if (!cfg.iconsV2) {
+    cfg.items.forEach(it => {
+      if (it.glyph) return;
+      const a = APPS.find(x => x[1] === it.url), sy = SYSTEM.find(x => it.data && x[1] === it.data.name);
+      const g = it.type === "app" && a ? a[2] : it.type === "system" && sy ? sy[2] : TYPE_GLYPH[it.type];
+      if (g) { it.glyph = g; it.icon = ""; }
+    });
+    cfg.iconsV2 = true;
+  }
   function save() {
     cfg.t = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { toast("Couldn't save (private browsing?)"); }
@@ -314,6 +375,10 @@
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
   function iconHTML(it, cls = "ico") {
+    const g = it.glyph && GLYPHS[it.glyph];
+    if (g) {
+      return `<div class="${cls}" style="background:${esc(it.color || "#3a3a3c")}"><svg viewBox="0 0 24 24" width="58%" height="58%" aria-hidden="true"><path fill="#fff" d="${g}"/></svg></div>`;
+    }
     const txt = (it.icon || it.label || "?").trim() || "?";
     const isEmoji = /\p{Extended_Pictographic}/u.test(txt);
     const size = isEmoji ? "" : (txt.length > 1 ? "font-size:19px" : "font-size:24px");
@@ -447,7 +512,7 @@
     closePanel();
     editingId = id;
     const it = id ? cfg.items.find(x => x.id === id) : null;
-    draft = it ? JSON.parse(JSON.stringify(it)) : { id: uid(), type: "app", label: "", url: "", icon: "", color: COLORS[0], data: {} };
+    draft = it ? JSON.parse(JSON.stringify(it)) : { id: uid(), type: "app", label: "", url: "", glyph: "star", icon: "", color: COLORS[0], data: {} };
     draft.data = draft.data || {};
     $("#eTitle").textContent = it ? "Edit shortcut" : "Add shortcut";
     $("#eDelete").style.display = it ? "block" : "none";
@@ -460,11 +525,11 @@
     let h = "";
     if (draft.type === "app") {
       h = `<div class="cap">Choose an app</div><div class="grid" id="eApps">${APPS.map(([n, u, ic, c], i) =>
-        `<button data-i="${i}" class="${draft.url === u ? "on" : ""}">${iconHTML({ icon: ic, color: c, label: n }, "mini")}<span class="lbl">${esc(n)}</span></button>`).join("")}</div>
+        `<button data-i="${i}" class="${draft.url === u ? "on" : ""}">${iconHTML({ glyph: ic, color: c, label: n }, "mini")}<span class="lbl">${esc(n)}</span></button>`).join("")}</div>
         <div class="note">Opens the app if it is installed on this iPhone.</div>`;
     } else if (draft.type === "system") {
       h = `<div class="cap">Choose an action</div><div class="grid" id="eSys">${SYSTEM.map(([n, s, ic, c], i) =>
-        `<button data-i="${i}" class="${d.name === s ? "on" : ""}">${iconHTML({ icon: ic, color: c, label: n }, "mini")}<span class="lbl">${esc(n)}</span></button>`).join("")}</div>
+        `<button data-i="${i}" class="${d.name === s ? "on" : ""}">${iconHTML({ glyph: ic, color: c, label: n }, "mini")}<span class="lbl">${esc(n)}</span></button>`).join("")}</div>
         <div id="eSysHelp"></div>`;
     } else if (draft.type === "web") {
       h = field("Website address", "web", "url", "example.com");
@@ -488,6 +553,8 @@
     if (draft.type === "system") sysHelp();
     $("#eLabel").value = draft.label || "";
     $("#eIcon").value = draft.icon || "";
+    $("#eGlyphs").innerHTML = Object.keys(GLYPHS).map(k =>
+      `<button data-g="${k}" class="${!draft.icon && draft.glyph === k ? "on" : ""}" aria-label="${k}"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#fff" d="${GLYPHS[k]}"/></svg></button>`).join("");
     $("#eColors").innerHTML = COLORS.map(c => `<button class="sw ${draft.color === c ? "on" : ""}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join("");
     updatePreview();
   }
@@ -519,21 +586,33 @@
   }
   $("#eTabs").addEventListener("click", e => {
     const b = e.target.closest("[data-t]"); if (!b) return;
-    draft.type = b.dataset.t; draft.data = {}; draft.url = ""; renderEdit();
+    draft.type = b.dataset.t; draft.data = {}; draft.url = "";
+    if (TYPE_GLYPH[draft.type] && !draft.icon) draft.glyph = TYPE_GLYPH[draft.type];
+    renderEdit();
   });
   $("#eTypeArea").addEventListener("click", e => {
     const a = e.target.closest("#eApps [data-i]"), s = e.target.closest("#eSys [data-i]");
     if (a) {
       const [n, u, ic, c] = APPS[+a.dataset.i];
-      Object.assign(draft, { url: u, label: n, icon: ic, color: c });
+      Object.assign(draft, { url: u, label: n, glyph: ic, icon: "", color: c });
       renderEdit();
     } else if (s) {
       const [n, name, ic, c] = SYSTEM[+s.dataset.i];
-      draft.data = { name }; Object.assign(draft, { label: n, icon: ic, color: c }); buildUrl(); renderEdit();
+      draft.data = { name }; Object.assign(draft, { label: n, glyph: ic, icon: "", color: c }); buildUrl(); renderEdit();
     }
   });
   $("#eLabel").addEventListener("input", e => { draft.label = e.target.value; updatePreview(); });
-  $("#eIcon").addEventListener("input", e => { draft.icon = e.target.value; updatePreview(); });
+  $("#eIcon").addEventListener("input", e => {
+    draft.icon = e.target.value;
+    if (draft.icon.trim()) { draft.glyph = ""; $("#eGlyphs").querySelectorAll("button").forEach(x => x.classList.remove("on")); }
+    updatePreview();
+  });
+  $("#eGlyphs").addEventListener("click", e => {
+    const b = e.target.closest("[data-g]"); if (!b) return;
+    draft.glyph = b.dataset.g; draft.icon = ""; $("#eIcon").value = "";
+    $("#eGlyphs").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    updatePreview();
+  });
   $("#eColors").addEventListener("click", e => {
     const b = e.target.closest("[data-c]"); if (!b) return;
     draft.color = b.dataset.c;
