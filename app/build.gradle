@@ -1,31 +1,24 @@
-plugins {
-    id 'com.android.application'
-}
+plugins { id 'com.android.application' }
 
 android {
-    namespace 'com.assistive.touch'
+    namespace 'com.docreader.offline'
     compileSdk 35
-
     defaultConfig {
-        applicationId 'com.assistive.touch'
+        applicationId 'com.docreader.offline'
         minSdk 26
-        targetSdk 35
+        targetSdk 34
         versionCode 1
         versionName '1.0'
     }
-
     buildTypes {
         release {
             minifyEnabled false
-            // Signed with the debug key so the release APK is installable as-is.
+            // Debug key: installable as-is, not meant for the Play Store.
             signingConfig signingConfigs.debug
         }
     }
-
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-
-// No external libraries – uses only the Android framework.

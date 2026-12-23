@@ -1,31 +1,53 @@
-name: Build APK
+name: Build Doc Reader APK
 
 on:
   push:
+    branches: [doc-reader]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build viewers
+        working-directory: web
+        run: npm ci --ignore-scripts && node build.mjs
       - name: Build APK
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease --no-daemon 2>&1 | tee build.log || {
-            grep -E "error:|e: |FAILURE|What went wrong|ERROR" -A2 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+          ./gradlew assembleRelease lintVitalRelease --no-daemon 2>&1 | tee build.log || {
+            grep -E "error:|FAILURE|What went wrong|ERROR" -A2 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1
           }
-
-      - uses: actions/upload-artifact@v5
+          cp app/build/outputs/apk/release/app-release.apk DocReader.apk
+      - name: Turn on emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: AssistiveTouch-apk
-          path: app/build/outputs/apk/release/*.apk
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash ci/device-test.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete doc-reader-v1.0 --yes --cleanup-tag || true
+          gh release create doc-reader-v1.0 DocReader.apk ci/shots/*.png --target "$GITHUB_SHA" \
+            --title "Doc Reader 1.0" --notes "Offline Android document reader. Download DocReader.apk and open it to install."

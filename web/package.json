@@ -1,0 +1,32 @@
+{
+  "name": "doc-reader-web",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@e965/xlsx": "^0.20.3",
+    "@kenjiuno/msgreader": "^1.29.0",
+    "buffer": "^6.0.3",
+    "docx-preview": "^0.4.1",
+    "dompurify": "^3.5.2",
+    "esbuild": "^0.28.2",
+    "events": "^3.3.0",
+    "jszip": "^3.10.2",
+    "marked": "^18.4.4",
+    "pdfjs-dist": "^4.10.38",
+    "postal-mime": "^4.3.0",
+    "pptx-preview": "^1.0.7",
+    "process": "^0.11.10",
+    "rtf.js": "^3.0.9",
+    "stream-browserify": "^3.0.0",
+    "utif2": "^4.1.0",
+    "util": "^0.12.5",
+    "word-extractor": "^1.0.4"
+  }
+}

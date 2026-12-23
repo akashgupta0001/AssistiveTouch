@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Doc Reader</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main id="home">
+  <header><h1>Doc Reader</h1><button class="icon" id="themeHome" aria-label="Switch dark mode"></button></header>
+  <button id="open">Open a file</button>
+  <section id="recentWrap"><h2>Recent</h2><ul id="recents"></ul></section>
+  <div id="empty"><p>Documents you open will be listed here.</p><p>You can also open a file from WhatsApp, Gmail or Files: tap it there and choose Doc Reader.</p></div>
+  <p id="formats">PDF, Word, Excel, PowerPoint, OpenDocument, RTF, EPUB, text, CSV, web pages, images, email and ZIP</p>
+</main>
+<div id="viewer" hidden>
+  <div id="bar">
+    <button class="icon" id="back" aria-label="Back"></button>
+    <div id="title"></div>
+    <button class="icon" id="findBtn" aria-label="Find in document"></button>
+    <button class="icon" id="themeView" aria-label="Switch dark mode"></button>
+    <button class="icon" id="share" aria-label="Share"></button>
+    <button class="icon" id="ext" aria-label="Open with another app"></button>
+  </div>
+  <form id="findBar" hidden>
+    <input id="q" type="search" placeholder="Find in document" autocomplete="off" enterkeyhint="search">
+    <span id="hits"></span>
+    <button type="button" class="icon" id="prev" aria-label="Previous match"></button>
+    <button type="button" class="icon" id="next" aria-label="Next match"></button>
+    <button type="button" class="icon" id="closeFind" aria-label="Close find"></button>
+  </form>
+  <div id="tabs" hidden></div>
+  <div id="note" hidden></div>
+  <div id="scroll"><div id="stage"></div></div>
+  <div id="pill"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomVal" aria-label="Reset zoom"></button><button id="zoomIn" aria-label="Zoom in">+</button><span id="page"></span></div>
+  <div id="busy" hidden><i></i><span>Opening…</span></div>
+</div>
+<dialog id="pw"><form method="dialog"><h2>Password needed</h2><p id="pwMsg"></p><input id="pwIn" type="password" autocomplete="off"><div><button value="cancel" type="button" id="pwCancel">Cancel</button><button value="ok" class="primary">Open</button></div></form></dialog>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
